@@ -1,122 +1,223 @@
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  runApp(const MyApp());
+import 'ledger_controller.dart';
+import 'ledger_db.dart';
+import 'theme/app_theme.dart';
+import 'theme/tokens.dart';
+import 'ui/account_settings_tab.dart';
+import 'ui/budgets_tab.dart';
+import 'ui/dashboard_tab.dart';
+import 'ui/history_tab.dart';
+import 'ui/quick_entry_sheet.dart';
+import 'ui/shared_widgets.dart';
+import 'ui/wallets_tab.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final db = await LedgerDatabase.open();
+  final controller = LedgerController(db: db);
+  await controller.initialize();
+  runApp(DompetkuApp(controller: controller));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class DompetkuApp extends StatelessWidget {
+  const DompetkuApp({super.key, required this.controller});
 
-  // This widget is the root of your application.
+  final LedgerController controller;
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'Dompetku',
+          debugShowCheckedModeBanner: false,
+          themeMode: controller.themeMode,
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          home: DompetkuShell(controller: controller),
+        );
+      },
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class DompetkuShell extends StatefulWidget {
+  const DompetkuShell({super.key, required this.controller});
+  final LedgerController controller;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<DompetkuShell> createState() => _DompetkuShellState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _DompetkuShellState extends State<DompetkuShell> {
+  int _tabIndex = 0;
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
-  }
+  static const List<(IconData, IconData, String)> _destinations = [
+    (Icons.receipt_outlined, Icons.receipt, 'Ringkasan'),
+    (Icons.list_alt_outlined, Icons.list_alt, 'Riwayat'),
+    (
+      Icons.account_balance_wallet_outlined,
+      Icons.account_balance_wallet,
+      'Dompet',
+    ),
+    (Icons.pie_chart_outline, Icons.pie_chart, 'Anggaran'),
+    (Icons.tune_outlined, Icons.tune, 'Akun'),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+    final c = LedgerColors.of(context);
+    final ctrl = widget.controller;
+
+    if (ctrl.isLoading) {
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: c.accent, strokeWidth: 2.5),
+                const SizedBox(height: LedgerSpace.md),
+                Text(
+                  'Memuat buku kas lokal...',
+                  style: LedgerType.label(c, color: c.ink),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
+      );
+    }
+
+    if (ctrl.loadError != null) {
+      return Scaffold(
+        body: SafeArea(
+          child: LedgerErrorState(
+            message: ctrl.loadError!,
+            onRetry: ctrl.initialize,
+          ),
+        ),
+      );
+    }
+
+    final bodyContent = switch (_tabIndex) {
+      0 => DashboardTab(
+          controller: ctrl,
+          onOpenHistory: () => setState(() => _tabIndex = 1),
+          onOpenBudgets: () => setState(() => _tabIndex = 3),
+          onOpenAccount: () => setState(() => _tabIndex = 4),
+        ),
+      1 => HistoryTab(controller: ctrl),
+      2 => WalletsTab(controller: ctrl),
+      3 => BudgetsTab(controller: ctrl),
+      _ => AccountSettingsTab(controller: ctrl),
+    };
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useRail = constraints.maxWidth >= 700;
+
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Dompetku'),
+            actions: [
+              SyncStatusButton(
+                controller: ctrl,
+                onTap: () {
+                  if (ctrl.account != null) {
+                    ctrl.syncNow();
+                  } else {
+                    setState(() => _tabIndex = 4);
+                  }
+                },
+              ),
+              const SizedBox(width: LedgerSpace.xs),
+            ],
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Divider(height: 1, thickness: 1, color: c.rule),
+            ),
+          ),
+          body: SafeArea(
+            top: false,
+            child: useRail
+                ? Row(
+                    children: [
+                      NavigationRail(
+                        backgroundColor: c.paper,
+                        indicatorColor: c.accentSoft,
+                        selectedIndex: _tabIndex,
+                        labelType: NavigationRailLabelType.all,
+                        onDestinationSelected: (i) =>
+                            setState(() => _tabIndex = i),
+                        leading: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: LedgerSpace.sm,
+                          ),
+                          child: FilledButton.icon(
+                            onPressed: () => showQuickEntrySheet(
+                              context,
+                              controller: ctrl,
+                            ),
+                            icon: const Icon(Icons.add, size: 18),
+                            label: const Text('Catat'),
+                          ),
+                        ),
+                        destinations: [
+                          for (final (icon, activeIcon, label) in _destinations)
+                            NavigationRailDestination(
+                              icon: Icon(icon),
+                              selectedIcon: Icon(activeIcon, color: c.accent),
+                              label: Text(label),
+                            ),
+                        ],
+                      ),
+                      VerticalDivider(width: 1, thickness: 1, color: c.rule),
+                      Expanded(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 920),
+                            child: bodyContent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : bodyContent,
+          ),
+          floatingActionButton: useRail
+              ? null
+              : FilledButton.icon(
+                  onPressed: () => showQuickEntrySheet(
+                    context,
+                    controller: ctrl,
+                  ),
+                  icon: const Icon(Icons.add, size: 20),
+                  label: const Text('Catat'),
+                ),
+          bottomNavigationBar: useRail
+              ? null
+              : DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: c.rule, width: 1)),
+                  ),
+                  child: NavigationBar(
+                    selectedIndex: _tabIndex,
+                    onDestinationSelected: (i) => setState(() => _tabIndex = i),
+                    destinations: [
+                      for (final (icon, activeIcon, label) in _destinations)
+                        NavigationDestination(
+                          icon: Icon(icon),
+                          selectedIcon: Icon(activeIcon),
+                          label: label,
+                        ),
+                    ],
+                  ),
+                ),
+        );
+      },
     );
   }
 }
