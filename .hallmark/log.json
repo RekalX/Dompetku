@@ -1,0 +1,19 @@
+[
+  {
+    "date": "2026-12-05",
+    "scope": "app",
+    "genre": "modern-minimal",
+    "theme": "Utilitarian Ledger (by request)",
+    "posture": "Restrained",
+    "signature": "Daily ledger strip and net balance sheet with tabular Rupiah figures, 1px hairline rules, and integrated calculator numpad sheet",
+    "sections": [
+      "Ringkasan",
+      "Riwayat",
+      "Dompet",
+      "Anggaran",
+      "Akun"
+    ],
+    "waived": [],
+    "prompt": "Flutter Android/iOS personal finance tracker Dompetku adapted from PRD"
+  }
+]
